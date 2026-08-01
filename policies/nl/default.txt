@@ -1,0 +1,45 @@
+bundle: default-lte-policies
+version: 1.0
+default: allow reason "default allow"
+
+# Deny sessions for prepaid subscribers roaming in blocked PLMNs
+rule block-roaming-high-risk "Block high-risk roaming" priority 10
+when subscriber is prepaid and roaming and plmn in (46000, 46001, 46002)
+then block reason "roaming not permitted for prepaid in this region"
+end
+
+# Assign premium QoS for enterprise APNs
+rule enterprise-qos "Enterprise QoS profile" priority 20
+when apn in (enterprise, corp-vpn) and subscriber is enterprise
+then set qos qci 6 arp 2 gbr dl 50000 kbps ul 20000 kbps
+then charge rating group 100 service enterprise-data
+end
+
+# Throttle prepaid subscribers after monthly quota
+rule prepaid-fup "Prepaid fair usage throttle" priority 30
+when subscriber is prepaid and quota >= 5 gb
+then limit bandwidth dl 512 kbps ul 128 kbps
+then set qos qci 9 arp 8
+then log "prepaid FUP throttle applied"
+end
+
+# Lower priority for video streaming APN during peak hours
+rule video-apn-optimization "Video APN optimization" priority 40
+when apn is video and hour between 17 and 22
+then limit bandwidth dl 5000 kbps ul 1000 kbps
+then charge rating group 300 service video-stream
+end
+
+# Preserve voice bearer QoS on IMS APN
+rule ims-voice-priority "IMS voice bearer priority" priority 15
+when apn is ims
+then set qos qci 1 arp 1 gbr dl 128 kbps ul 128 kbps
+then allow
+end
+
+# Redirect unpaid postpaid accounts to billing portal
+rule captive-portal-redirect "Captive portal for unpaid postpaid" priority 25
+when subscriber is postpaid and account status is suspended
+then redirect to "https://billing.example.com/restore"
+then limit bandwidth dl 256 kbps ul 64 kbps
+end

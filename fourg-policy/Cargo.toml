@@ -13,6 +13,10 @@ path = "src/lib.rs"
 name = "fourg-policy"
 path = "src/bin/fourg_policy.rs"
 
+[[bin]]
+name = "compile-policies"
+path = "src/bin/compile_policies.rs"
+
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
