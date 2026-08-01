@@ -1,0 +1,26 @@
+[package]
+name = "fourg-policy"
+version = "0.1.0"
+edition = "2021"
+description = "4G/LTE policy and charging rules engine (PCRF-style evaluation)"
+readme = "../README.md"
+
+[lib]
+name = "fourg_policy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fourg-policy"
+path = "src/bin/fourg_policy.rs"
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

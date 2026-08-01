@@ -1,0 +1,3 @@
+[workspace]
+members = ["fourg-policy"]
+resolver = "2"

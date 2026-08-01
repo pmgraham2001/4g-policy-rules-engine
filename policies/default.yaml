@@ -1,0 +1,135 @@
+name: default-lte-policies
+version: "1.0"
+default_action:
+  type: allow
+  params:
+    reason: default allow
+rules:
+  - id: block-roaming-high-risk
+    name: Block high-risk roaming
+    description: Deny sessions for prepaid subscribers roaming in blocked PLMNs
+    priority: 10
+    enabled: true
+    match_mode: all
+    stop_on_match: true
+    conditions:
+      - field: roaming
+        operator: eq
+        value: true
+      - field: subscriber_tier
+        operator: eq
+        value: prepaid
+      - field: location_mcc_mnc
+        operator: in
+        value: ["46000", "46001", "46002"]
+    actions:
+      - type: block
+        params:
+          reason: roaming not permitted for prepaid in this region
+
+  - id: enterprise-qos
+    name: Enterprise QoS profile
+    description: Assign premium QoS for enterprise APNs
+    priority: 20
+    conditions:
+      - field: apn
+        operator: in
+        value: ["enterprise", "corp-vpn"]
+      - field: subscriber_tier
+        operator: eq
+        value: enterprise
+    actions:
+      - type: set_qos
+        params:
+          qci: 6
+          arp: 2
+          gbr_dl_kbps: 50000
+          gbr_ul_kbps: 20000
+      - type: charging_rule
+        params:
+          rating_group: 100
+          service_id: enterprise-data
+
+  - id: prepaid-fup
+    name: Prepaid fair usage throttle
+    description: Throttle prepaid subscribers after monthly quota
+    priority: 30
+    conditions:
+      - field: subscriber_tier
+        operator: eq
+        value: prepaid
+      - field: bytes_used_monthly
+        operator: gte
+        value: 5368709120
+    actions:
+      - type: limit_bandwidth
+        params:
+          dl_kbps: 512
+          ul_kbps: 128
+      - type: set_qos
+        params:
+          qci: 9
+          arp: 8
+      - type: log
+        params:
+          message: prepaid FUP throttle applied
+
+  - id: video-apn-optimization
+    name: Video APN optimization
+    description: Lower priority for video streaming APN during peak hours
+    priority: 40
+    match_mode: all
+    conditions:
+      - field: apn
+        operator: eq
+        value: video
+      - field: hour_of_day
+        operator: between
+        value: [17, 22]
+    actions:
+      - type: limit_bandwidth
+        params:
+          dl_kbps: 5000
+          ul_kbps: 1000
+      - type: charging_rule
+        params:
+          rating_group: 300
+          service_id: video-stream
+
+  - id: ims-voice-priority
+    name: IMS voice bearer priority
+    description: Preserve voice bearer QoS on IMS APN
+    priority: 15
+    conditions:
+      - field: apn
+        operator: eq
+        value: ims
+    actions:
+      - type: set_qos
+        params:
+          qci: 1
+          arp: 1
+          gbr_dl_kbps: 128
+          gbr_ul_kbps: 128
+      - type: allow
+        params: {}
+
+  - id: captive-portal-redirect
+    name: Captive portal for unpaid postpaid
+    description: Redirect unpaid postpaid accounts to billing portal
+    priority: 25
+    conditions:
+      - field: subscriber_tier
+        operator: eq
+        value: postpaid
+      - field: account_status
+        operator: eq
+        value: suspended
+    actions:
+      - type: redirect
+        params:
+          url: https://billing.example.com/restore
+      - type: limit_bandwidth
+        params:
+          dl_kbps: 256
+          ul_kbps: 64
